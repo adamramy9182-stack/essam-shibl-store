@@ -920,7 +920,7 @@ body.has-bar{padding-bottom:70px}
         <div class="f3">
           <div class="f">
             <label for="pPrice">سعر المنتج (ج.م)</label>
-            <input id="pPrice" type="number" inputmode="decimal" min="0" step="1" placeholder="2400">
+            <input id="pPrice" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="2400">
           </div>
           <div class="f">
             <label for="pCat">القسم</label>
@@ -939,7 +939,7 @@ body.has-bar{padding-bottom:70px}
               <button type="button" data-dtype="pct" aria-pressed="false">نسبة %</button>
               <button type="button" data-dtype="amt" aria-pressed="false">مبلغ</button>
             </div>
-            <input id="pDisc" type="number" min="0" step="1" placeholder="0" style="max-width:120px" hidden>
+            <input id="pDisc" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="0" style="max-width:120px" hidden>
           </div>
           <span class="hint" id="discHint">سيبه فاضي لو مفيش خصم.</span>
         </div>
@@ -969,7 +969,7 @@ body.has-bar{padding-bottom:70px}
       </div>
       <div class="f">
         <label for="setOfferPct">نسبة العرض %</label>
-        <input id="setOfferPct" type="number" min="0" max="90" step="1" placeholder="15">
+        <input id="setOfferPct" type="text" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="15">
       </div>
       <p class="err" id="setErr" hidden></p>
       <button class="btn btn-gold w100" id="saveSettings" type="button">حفظ الإعدادات</button>
@@ -1055,7 +1055,15 @@ function plur(n){
   if(n<=10) return fmt(n)+' منتجات';
   return fmt(n)+' منتج';
 }
-function digits(s){ return String(s||'').replace(/\D/g,''); }
+function normNum(s){
+  return String(s==null?'':s)
+    .replace(/[\u0660-\u0669]/g,function(d){ return String(d.charCodeAt(0)-0x0660); })
+    .replace(/[\u06F0-\u06F9]/g,function(d){ return String(d.charCodeAt(0)-0x06F0); })
+    .replace(/\u066B/g,'.')
+    .replace(/[\u066C,\u060C\u00A0\s]/g,'');
+}
+function toNum(s){ var v=parseFloat(normNum(s)); return isFinite(v)?v:NaN; }
+function digits(s){ return normNum(s).replace(/\D/g,''); }
 function intlWa(v){
   var d=digits(v);
   if(d.indexOf('00')===0) d=d.slice(2);
@@ -1338,7 +1346,7 @@ function renderAdminList(){
     var pr = priceOf(p);
     var thumb = p.img ? '<img src="'+p.img+'" alt="">' : '<span class="mini-plate">'+esc(catMeta(p.cat).ar)+'</span>';
     var priceHtml = ed==='price'
-      ? '<div class="inline-edit"><input type="number" inputmode="decimal" min="0" step="1" value="'+p.price+'" data-ed-price="'+p.id+'" aria-label="السعر الجديد"><button class="mini" type="button" data-save-price="'+p.id+'">حفظ</button><button class="mini" type="button" data-cancel="1">إلغاء</button></div>'
+      ? '<div class="inline-edit"><input type="text" inputmode="decimal" dir="ltr" autocomplete="off" value="'+p.price+'" data-ed-price="'+p.id+'" aria-label="السعر الجديد"><button class="mini" type="button" data-save-price="'+p.id+'">حفظ</button><button class="mini" type="button" data-cancel="1">إلغاء</button></div>'
       : '';
     var codeHtml = ed==='code'
       ? '<div class="inline-edit"><input type="text" value="'+esc(p.code||'')+'" data-ed-code="'+p.id+'" dir="ltr" aria-label="الكود الجديد"><button class="mini" type="button" data-save-code="'+p.id+'">حفظ</button><button class="mini" type="button" data-cancel="1">إلغاء</button></div>'
@@ -1349,7 +1357,7 @@ function renderAdminList(){
     var discHtml = ed==='disc'
       ? '<div class="inline-edit">'
         + '<select data-ed-dtype="'+p.id+'" aria-label="نوع الخصم"><option value="pct"'+(p.disc&&p.disc.type==='pct'?' selected':'')+'>نسبة %</option><option value="amt"'+(p.disc&&p.disc.type==='amt'?' selected':'')+'>مبلغ</option></select>'
-        + '<input type="number" min="0" step="1" value="'+(p.disc?p.disc.value:'')+'" data-ed-dvalue="'+p.id+'" aria-label="قيمة الخصم">'
+        + '<input type="text" inputmode="decimal" dir="ltr" autocomplete="off" value="'+(p.disc?p.disc.value:'')+'" data-ed-dvalue="'+p.id+'" aria-label="قيمة الخصم">'
         + '<button class="mini" type="button" data-save-disc="'+p.id+'">حفظ</button>'
         + '<button class="mini" type="button" data-remove-disc="'+p.id+'">شيل</button>'
         + '<button class="mini" type="button" data-cancel="1">إلغاء</button></div>'
@@ -1491,6 +1499,7 @@ function setQty(id, q){
 /* ---------- toast ---------- */
 var toastT=null;
 function toast(msg){
+  try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(e){}
   var t=$('#toast');
   t.textContent=msg; t.classList.add('on');
   clearTimeout(toastT);
@@ -1602,14 +1611,14 @@ function codeTaken(code, exceptId){
 }
 function addProduct(){
   var name=$('#pName').value.trim();
-  var price=parseFloat(String($('#pPrice').value).replace(/[^\d.]/g,''));
+  var price=toNum($('#pPrice').value);
   var notes=$('#pNotes').value.trim();
   var cat=$('#pCat').value;
   var code=$('#pCode').value.trim() || nextCode();
-  var dv=parseFloat($('#pDisc').value);
+  var dv=toNum($('#pDisc').value);
   var disc=null;
   if(name.length<2){ setAddErr('اكتب اسم المنتج.'); $('#pName').focus(); return; }
-  if(!isFinite(price) || price<=0){ setAddErr('اكتب سعر أكبر من صفر.'); $('#pPrice').focus(); return; }
+  if(!isFinite(price) || price<=0){ setAddErr('اكتب سعر بالأرقام أكبر من صفر.'); $('#pPrice').focus(); return; }
   if(!catMeta(cat) || catMeta(cat).id!==cat){ setAddErr('اختار القسم.'); return; }
   if(codeTaken(code)){ setAddErr('الكود ده مستخدم في منتج تاني. اختار كود غيره.'); $('#pCode').focus(); return; }
   if(state.dtype!=='none'){
@@ -1654,7 +1663,7 @@ function saveSettings(){
   var wa=intlWa($('#setWa').value);
   var on=$('#setOfferOn').checked;
   var text=$('#setOfferText').value.trim();
-  var pct=parseFloat($('#setOfferPct').value);
+  var pct=toNum($('#setOfferPct').value);
   var err=$('#setErr');
   if(!isFinite(pct) || pct<0) pct=0;
   if(pct>90) pct=90;
@@ -1723,8 +1732,8 @@ document.addEventListener('click', function(e){
   var sp=t.closest('[data-save-price]');
   if(sp){
     var pid=sp.getAttribute('data-save-price'), inp=$('[data-ed-price="'+pid+'"]');
-    var val=parseFloat(String(inp.value).replace(/[^\d.]/g,''));
-    if(!isFinite(val) || val<=0){ toast('السعر لازم يكون أكبر من صفر'); return; }
+    var val=toNum(inp.value);
+    if(!isFinite(val) || val<=0){ toast('اكتب السعر بالأرقام، مثال 750'); return; }
     var prod=byId(pid); if(!prod) return;
     var old=prod.price; prod.price=Math.round(val*100)/100;
     try{ save(LS_P,products); }catch(e){ prod.price=old; toast('مش قادر أحفظ'); return; }
@@ -1753,9 +1762,9 @@ document.addEventListener('click', function(e){
   if(sd){
     var pidd=sd.getAttribute('data-save-disc');
     var type=$('[data-ed-dtype="'+pidd+'"]').value;
-    var dval=parseFloat($('[data-ed-dvalue="'+pidd+'"]').value);
+    var dval=toNum($('[data-ed-dvalue="'+pidd+'"]').value);
     var prodd=byId(pidd); if(!prodd) return;
-    if(!isFinite(dval) || dval<=0){ toast('اكتب قيمة الخصم'); return; }
+    if(!isFinite(dval) || dval<=0){ toast('اكتب قيمة الخصم بالأرقام'); return; }
     if(type==='pct' && dval>=100){ toast('النسبة لازم تكون أقل من 100'); return; }
     if(type==='amt' && dval>=prodd.price){ toast('الخصم أكبر من السعر'); return; }
     var oldd=prodd.disc;
