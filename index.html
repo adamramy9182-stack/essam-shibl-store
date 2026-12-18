@@ -1453,7 +1453,7 @@ function openCheckout(items, fromCart){
 }
 function confirmOrder(){
   var name=$('#coName').value.trim();
-  var phone=$('#coPhone').value.trim();
+  var phone=normNum($('#coPhone').value).replace(/[^0-9+]/g,'');
   var addr=$('#coAddr').value.trim();
   var err=$('#coErr');
   if(name.length<2){ err.textContent='اكتب اسمك الأول.'; err.hidden=false; $('#coName').focus(); return; }
