@@ -2215,7 +2215,7 @@ if('IntersectionObserver' in window){
 
 /* init */
 if(adminOn) $('#admBtn').classList.add('on');
-document.addEventListener('osready', function(){ renderNCard(); });
+document.addEventListener('osready', function(){ if(notifState()==='granted') pushOptIn(); renderNCard(); });
 document.addEventListener('osfail', function(){ renderNCard(); });
 renderNCard();
 renderAddStrip();
