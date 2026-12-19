@@ -758,6 +758,9 @@ OneSignalDeferred.push(async function(OneSignal){
       // have to point at that folder, not at the root of the domain
       serviceWorkerPath: "/essam-shibl-store/OneSignalSDKWorker.js",
       serviceWorkerParam: { scope: "/essam-shibl-store/" },
+      // under a "Typical site" setup the SDK would otherwise ignore the two lines above
+      // and ask for /OneSignalSDKWorker.js at the root of the domain, which is not ours
+      serviceWorkerOverrideForTypical: true,
       notifyButton: { enable: false },
       welcomeNotification: { disable: true },   // we send our own single confirmation
       promptOptions: { slidedown: { prompts: [] } }   // no second prompt on top of our card
