@@ -1,0 +1,17 @@
+{
+  "name": "كابتن عصام شبل — مكملات غذائية",
+  "short_name": "الكابتن عصام",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/essam-shibl-store/",
+  "scope": "/essam-shibl-store/",
+  "display": "standalone",
+  "background_color": "#08090b",
+  "theme_color": "#08090b",
+  "description": "مكملات الكابتن عصام شبل: كرياتين، بروتين، وحرق دهون.",
+  "icons": [
+    {"src": "/essam-shibl-store/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/essam-shibl-store/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/essam-shibl-store/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
