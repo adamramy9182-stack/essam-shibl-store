@@ -741,6 +741,33 @@ body.lock .ncard{display:none}
 }
 
 </style>
+<!-- OneSignal web push (v16). This is the one part of the page that talks to the
+     internet: the SDK and its service worker come from cdn.onesignal.com. It is what
+     lets a notification reach the phone even when the browser is fully closed.
+     Everything else on the page still works offline, on its own. -->
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function(OneSignal){
+  try{
+    await OneSignal.init({
+      appId: "c56ea9b0-8e97-4167-8b3a-9672c5f75da8",
+      // the site is served from /essam-shibl-store/ , so the worker and its scope
+      // have to point at that folder, not at the root of the domain
+      serviceWorkerPath: "/essam-shibl-store/OneSignalSDKWorker.js",
+      serviceWorkerParam: { scope: "/essam-shibl-store/" },
+      notifyButton: { enable: false },
+      welcomeNotification: { disable: true },   // we send our own single confirmation
+      promptOptions: { slidedown: { enabled: false, prompts: [] } }
+    });
+    window.__osReady = true;
+    document.dispatchEvent(new CustomEvent('osready'));
+  }catch(e){
+    window.__osErr = (e && e.message) || String(e);
+    document.dispatchEvent(new CustomEvent('osfail'));
+  }
+});
+</script>
 </head>
 <body>
 <header id="hdr">
@@ -1239,7 +1266,7 @@ function pushNotif(kind, title, body){
   notifs.unshift({id:uid(), ts:Date.now(), kind:kind, title:title, body:body||''});
   if(notifs.length>40) notifs=notifs.slice(0,40);
   try{ save(LS_N, notifs); }catch(e){}
-  sysNotify(title, body);
+  sysNotify(title, body, kind+'|'+title+'|'+(body||''));
   renderNotifs();
 }
 function unseenCount(){
@@ -1650,14 +1677,32 @@ var NOTIF_ICON='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED
 var NCARD_SESSION='es_ncard_off';
 var notifAskBusy=false;
 function notifSupported(){ return typeof window.Notification !== 'undefined'; }
+/* OneSignal: real web push. When it is up and subscribed, a notification reaches
+   the phone even with the browser closed. When it is not, everything falls back to
+   the local Notification API below, which only works while the page is alive. */
+function os(){ try{ return window.OneSignal || null; }catch(e){ return null; } }
+function pushReady(){ return !!(window.__osReady && os() && os().Notifications); }
+function pushSubId(){
+  try{ var sub=os().User.PushSubscription; return (sub && sub.id) ? sub.id : ''; }catch(e){ return ''; }
+}
+function pushOptIn(){
+  if(!pushReady()) return;
+  try{ var p=os().User.PushSubscription.optIn(); if(p && p.catch) p.catch(function(){}); }catch(e){}
+}
 function notifState(){
   if(!notifSupported()) return 'unsupported';
   try{ return Notification.permission || 'default'; }catch(e){ return 'unsupported'; }
 }
-function sysNotify(title, body){
+var sentKeys={};
+function sysNotify(title, body, key){
   if(notifState()!=='granted') return;
+  // one event, one notification: the same event within a minute is dropped
+  var k=key||(title+'|'+(body||''));
+  var now=Date.now();
+  if(sentKeys[k] && now-sentKeys[k]<60000) return;
+  sentKeys[k]=now;
   try{
-    var n=new Notification(title, {body:body||'', icon:NOTIF_ICON, badge:NOTIF_ICON, lang:'ar', dir:'rtl', tag:'es-'+Date.now()});
+    var n=new Notification(title, {body:body||'', icon:NOTIF_ICON, badge:NOTIF_ICON, lang:'ar', dir:'rtl', tag:'es-'+k});
     n.onclick=function(){ try{ window.focus(); }catch(e){} try{ n.close(); }catch(e){} };
   }catch(e){}
 }
@@ -1665,7 +1710,7 @@ function renderNCard(){
   var card=$('#ncard'); if(!card) return;
   var st=notifState();
   var off=false; try{ off=sessionStorage.getItem(NCARD_SESSION)==='1'; }catch(e){}
-  if(st==='granted' || off){ card.classList.remove('on'); return; }
+  if(st==='granted' || pushSubId() || off){ card.classList.remove('on'); return; }
   card.classList.toggle('denied', st==='denied');
   var go=$('#ncGo');
   if(st==='unsupported'){
@@ -1685,9 +1730,10 @@ function renderNCard(){
 }
 function notifResult(res){
   if(res==='granted'){
+    pushOptIn();
     $('#ncard').classList.remove('on');
     toast('الإشعارات اتفعّلت');
-    sysNotify('الإشعارات شغالة','هنبعتلك أول ما ينزل طلب أو عرض جديد.');
+    sysNotify('الإشعارات شغالة','هنبعتلك أول ما ينزل طلب أو عرض جديد.','hello');
   }else{
     renderNCard();
     if(res==='denied') toast('الإشعارات مقفولة من إعدادات المتصفح');
@@ -1695,11 +1741,24 @@ function notifResult(res){
 }
 function askNotif(){
   if(!notifSupported()){ renderNCard(); return; }
-  if(notifState()==='granted'){ notifResult('granted'); return; }
+  if(notifState()==='granted'){ pushOptIn(); notifResult('granted'); return; }
   if(notifAskBusy) return;
   notifAskBusy=true;
   var done=false;
   function fin(res){ if(done) return; done=true; notifAskBusy=false; notifResult(res); }
+  // OneSignal's prompt both asks and subscribes; it is the one that keeps working
+  // after the browser is closed.
+  if(pushReady()){
+    try{
+      var pr=os().Notifications.requestPermission();
+      if(pr && typeof pr.then==='function'){
+        pr.then(function(ok){ fin(ok ? 'granted' : (notifState()==='denied' ? 'denied' : 'default')); },
+                function(){ notifAskBusy=false; renderNCard(); });
+        return;
+      }
+      notifAskBusy=false;
+    }catch(e){ notifAskBusy=false; }
+  }
   try{
     var p=Notification.requestPermission(fin);
     if(p && typeof p.then==='function') p.then(fin);
@@ -2154,6 +2213,8 @@ if('IntersectionObserver' in window){
 
 /* init */
 if(adminOn) $('#admBtn').classList.add('on');
+document.addEventListener('osready', function(){ renderNCard(); });
+document.addEventListener('osfail', function(){ renderNCard(); });
 renderNCard();
 renderAddStrip();
 renderTicker();
