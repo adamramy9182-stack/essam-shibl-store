@@ -747,6 +747,13 @@ body.lock .ncard{display:none}
    so it stays hidden: the card is the one that asks. */
 onesignal-slidedown-container, #onesignal-slidedown-container,
 onesignal-slidedown-dialog, .onesignal-slidedown-backdrop { display:none !important; }
+
+/* demo-product mark */
+.demo-chip{display:inline-flex;align-items:center;align-self:flex-start;gap:4px;line-height:1;
+  font-size:9.5px;font-weight:600;letter-spacing:.06em;color:#e0c79b;
+  background:rgba(200,169,120,.13);border:1px solid rgba(200,169,120,.45);border-radius:2px;padding:4px 7px}
+.demo-chip::before{content:"";width:4px;height:4px;border-radius:50%;background:#e0c79b;opacity:.9}
+.demo-chip.sm{font-size:8.5px;padding:3px 5px;margin-top:4px}
 </style>
 <!-- OneSignal web push (v16). This is the one part of the page that talks to the
      internet: the SDK and its service worker come from cdn.onesignal.com. It is what
@@ -1129,17 +1136,27 @@ OneSignalDeferred.push(async function(OneSignal){
         <textarea id="coAddr" class="addr" placeholder="المحافظة، المدينة، الشارع، رقم العمارة، الدور"></textarea>
       </div>
       <p class="err" id="coErr" hidden></p>
-      <button class="btn btn-gold w100" id="coConfirm" type="button">تأكيد الطلب</button>
-      <p class="tiny mt14">الطلب بيتسجل باسمك ورقمك وعنوانك، والكابتن بيكمّل معاك التأكيد والدفع.</p>
+      <button class="btn btn-gold w100" id="coConfirm" type="button">كمّل الطلب</button>
+      <p class="tiny mt14">الطلب مايتسجلش غير لما تبعت تفاصيله على واتساب. الكابتن بيكمّل معاك التأكيد والدفع.</p>
     </div>
     <div id="coDone" hidden>
-      <div class="ok-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></div>
-      <span class="eyebrow">تم</span>
-      <h3>تم تسجيل طلبك.</h3>
-      <p class="lead" id="okLead">خد رقم الطلب ده، وهو مرجعك مع الكابتن.</p>
-      <p class="ok-no">رقم الطلب: <b id="okNo">—</b></p>
-      <a class="btn btn-gold w100 mt14" id="waSend" target="_blank" rel="noopener" hidden>ابعت الطلب على واتساب</a>
-      <button class="btn btn-line w100 mt14" type="button" data-close>تمام</button>
+      <span class="eyebrow">خطوة أخيرة</span>
+      <h3>الطلب لسه ما اتبعتش.</h3>
+      <p class="lead" id="okLead">افتح واتساب وابعت رسالة الطلب عشان الكابتن يستلمها.</p>
+      <div class="co-tot"><span>الإجمالي</span><b><span id="okTotal">0</span> ج.م</b></div>
+      <p class="ok-no">مرجع الطلب: <b id="okNo">—</b></p>
+      <a class="btn btn-gold w100 mt14" id="waSend" target="_blank" rel="noopener" hidden>افتح واتساب وابعت الطلب</a>
+      <button class="btn btn-line w100 mt14" type="button" id="coBack">رجوع للتعديل</button>
+      <button class="btn btn-line w100 mt10" type="button" data-close>اقفل</button>
+      <p class="tiny mt14">الطلب مايتحسبش غير لما تدوس «إرسال» في واتساب. لو قفلت من غير ما تبعت، الطلب مش هيوصل.</p>
+    </div>
+    <div id="coSent" hidden>
+      <span class="eyebrow">واتساب</span>
+      <h3>كمّل الإرسال جوه واتساب.</h3>
+      <p class="lead">الطلب بيوصل للكابتن لما تدوس «إرسال» في واتساب. لو واتساب ما فتحش أو الرسالة مش ظاهرة، اضغط الزرار تحت تاني.</p>
+      <p class="ok-no">مرجع الطلب: <b id="okNo2">—</b></p>
+      <a class="btn btn-gold w100 mt14" id="waAgain" target="_blank" rel="noopener">افتح واتساب تاني</a>
+      <button class="btn btn-line w100 mt14" type="button" data-close>اقفل</button>
     </div>
   </div>
 </div>
@@ -1153,6 +1170,17 @@ var $$ = function(s,r){ return Array.prototype.slice.call((r||document).querySel
 var LS_P='es_products_v2', LS_C='es_cart_v2', LS_O='es_orders_v2',
     LS_S='es_settings_v1', LS_N='es_notifs_v1', LS_SEEN='es_seen_v1', SS_A='es_admin_v1';
 var ADMIN_CODE='1210';
+
+/* ---------- demo products ----------
+   The six samples below are placeholders, not the captain's real catalog.
+   When his own products are in, set DEMO to false: every «منتج تجريبي» mark
+   in the card, the cart, the checkout, the WhatsApp text and the admin order
+   list disappears in one go. */
+var DEMO = true;
+var DEMO_IDS = ['p1','p2','p3','p4','p5','p6'];
+function isDemoId(id){ return DEMO && DEMO_IDS.indexOf(String(id||''))>=0; }
+function isDemo(p){ return !!p && isDemoId(p.id); }
+var DEMO_TAG = 'منتج تجريبي';
 
 var CATS=[
   {id:'creatine', ar:'كرياتين',    en:'Creatine'},
@@ -1402,6 +1430,7 @@ function renderProducts(){
       +   '<span class="code">'+esc(p.code||'')+'</span>'
       + '</div>'
       + '<div class="body">'
+      +   (isDemo(p)?'<span class="demo-chip">'+DEMO_TAG+'</span>':'')
       +   '<h3>'+esc(p.name)+'</h3>'
       +   (p.notes? '<p class="notes">'+esc(p.notes)+'</p>' : '')
       +   '<div class="price-row"><span class="price">'+fmt(pr.now)+'</span><span class="cur">ج.م</span>'
@@ -1474,7 +1503,7 @@ function renderCart(){
       return '<div class="ci" data-id="'+p.id+'">'
         + '<div class="thumb">'+thumb+'</div>'
         + '<div class="in">'
-        + '<div class="top"><span class="nm">'+esc(p.name)+'<span class="tiny" style="display:block;direction:ltr">'+esc(p.code||'')+'</span></span>'
+        + '<div class="top"><span class="nm">'+esc(p.name)+'<span class="tiny" style="display:block;direction:ltr">'+esc(p.code||'')+'</span>'+(isDemo(p)?'<span class="demo-chip sm">'+DEMO_TAG+'</span>':'')+'</span>'
         + '<button class="rm" type="button" data-rm="'+p.id+'">مسح</button></div>'
         + '<div class="bot"><div class="qty">'
         + '<button type="button" data-dec="'+p.id+'" aria-label="قلل">−</button><span>'+fmt(r.q)+'</span>'
@@ -1574,10 +1603,10 @@ function renderOrders(){
     try{ when=d.toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
     catch(e){ when=''; }
     var lines=(o.items||[]).map(function(i){
-      return '<li><span>'+fmt(i.qty)+' × '+esc(i.name)+' <em>'+esc(i.code||'')+'</em></span><b>'+fmt(i.unit*i.qty)+' ج.م</b></li>';
+      return '<li><span>'+fmt(i.qty)+' × '+esc(i.name)+' <em>'+esc(i.code||'')+'</em>'+(i.demo?' <span class="demo-chip sm">'+DEMO_TAG+'</span>':'')+'</span><b>'+fmt(i.unit*i.qty)+' ج.م</b></li>';
     }).join('');
     return '<div class="ocard">'
-      + '<div class="ohead"><b>#'+esc(o.no)+'</b><span>'+esc(when)+'</span></div>'
+      + '<div class="ohead"><b>#'+esc(o.no)+'</b><span>'+esc(when)+(o.status==='wa'?' · اتبعت على واتساب':'')+'</span></div>'
       + '<div class="ometa">'+esc(o.name)+' · <a href="tel:'+esc(o.phone)+'">'+esc(o.phone)+'</a></div>'
       + '<div class="oaddr">العنوان: '+esc(o.addr)+'</div>'
       + '<ul class="olines">'+lines+'</ul>'
@@ -1600,9 +1629,12 @@ function renderSettings(){
 /* ---------- checkout ---------- */
 function coWaLink(o){
   var lines=['طلب جديد من موقع كابتن عصام شبل','رقم الطلب: #'+o.no,'الاسم: '+o.name,'الموبايل: '+o.phone,'العنوان: '+o.addr,'','تفاصيل الطلب:'];
+  var anyDemo = false;
   (o.items||[]).forEach(function(i){
-    lines.push('• '+fmt(i.qty)+' × '+i.name+' ('+i.code+') — '+fmt(i.unit*i.qty)+' ج.م');
+    if(i.demo) anyDemo = true;
+    lines.push('• '+fmt(i.qty)+' × '+i.name+' ('+i.code+')'+(i.demo?' [منتج تجريبي]':'')+' — '+fmt(i.unit*i.qty)+' ج.م');
   });
+  if(anyDemo) lines.push('','ملحوظة: الطلب فيه منتجات تجريبية من نسخة العرض، مش منتجات حقيقية.');
   if(o.save>0) lines.push('وفّرت: '+fmt(o.save)+' ج.م');
   lines.push('','الإجمالي: '+fmt(o.total)+' ج.م');
   return 'https://wa.me/'+intlWa(settings.wa)+'?text='+encodeURIComponent(lines.join('\n'));
@@ -1613,17 +1645,21 @@ function openCheckout(items, fromCart){
   state.coFromCart = !!fromCart;
   var total = Math.round(items.reduce(function(s,i){ return s+i.unit*i.qty; },0)*100)/100;
   $('#coList').innerHTML = items.map(function(i){
-    return '<li><span>'+fmt(i.qty)+' × '+esc(i.name)+' <em style="font-style:normal;color:var(--mut2);font-size:10px;direction:ltr">'+esc(i.code||'')+'</em></span><b>'+fmt(i.unit*i.qty)+' ج.م</b></li>';
+    return '<li><span>'+fmt(i.qty)+' × '+esc(i.name)+' <em style="font-style:normal;color:var(--mut2);font-size:10px;direction:ltr">'+esc(i.code||'')+'</em>'+(isDemoId(i.id)?' <span class="demo-chip sm">'+DEMO_TAG+'</span>':'')+'</span><b>'+fmt(i.unit*i.qty)+' ج.م</b></li>';
   }).join('');
   $('#coTotal').textContent = fmt(total);
   $('#coForm').hidden=false;
   $('#coDone').hidden=true;
+  $('#coSent').hidden=true;
+  state.pending=null;
   $('#coErr').hidden=true;
   $('#coConfirm').disabled=false;
   if(fromCart) closeCart();
   openModal('#coModal');
   setTimeout(function(){ try{ $('#coName').focus(); }catch(e){} },320);
 }
+/* The order is only real once WhatsApp opens with the full text: this step just
+   prepares it. Nothing here says the order was placed. */
 function confirmOrder(){
   var name=$('#coName').value.trim();
   var phone=normNum($('#coPhone').value).replace(/[^0-9+]/g,'');
@@ -1635,26 +1671,47 @@ function confirmOrder(){
   err.hidden=true;
   var total = Math.round(state.co.reduce(function(s,i){ return s+i.unit*i.qty; },0)*100)/100;
   var saveAmt = Math.round(state.co.reduce(function(s,i){ return s + (i.was? (i.was-i.unit)*i.qty : 0); },0)*100)/100;
-  var no = orders.length ? (Number(orders[0].no)||1000)+1 : 1001;
+  var no = (state.pending && state.pending.no) ? state.pending.no
+         : (orders.length ? (Number(orders[0].no)||1000)+1 : 1001);
   var ord={
-    no:no, ts:Date.now(), name:name, phone:phone, addr:addr,
-    items:state.co.map(function(i){ return {name:i.name, code:i.code||'', qty:i.qty, unit:i.unit, was:i.was||null}; }),
+    no:no, ts:Date.now(), name:name, phone:phone, addr:addr, status:'draft',
+    items:state.co.map(function(i){ return {name:i.name, code:i.code||'', qty:i.qty, unit:i.unit, was:i.was||null, demo:isDemoId(i.id)?1:0}; }),
     total:total, save:saveAmt
   };
+  state.pending = ord;
+  $('#okNo').textContent='#'+no;
+  $('#okTotal').textContent=fmt(total);
+  var wa=$('#waSend');
+  if(wa){
+    if(settings.wa){
+      wa.href=coWaLink(ord); wa.hidden=false;
+      $('#okLead').textContent='افتح واتساب وابعت رسالة الطلب عشان الكابتن يستلمها.';
+    }else{
+      wa.hidden=true; wa.removeAttribute('href');
+      $('#okLead').textContent='مفيش رقم واتساب متسجل للمتجر، فمش هينفع تبعت الطلب من هنا. كلّم الكابتن على رقمه.';
+    }
+  }
+  $('#coForm').hidden=true;
+  $('#coSent').hidden=true;
+  $('#coDone').hidden=false;
+  state.co=null;
+}
+
+/* WhatsApp opened: this is the moment the order counts as sent. */
+function markOrderSent(){
+  var ord=state.pending;
+  if(!ord || ord.status==='wa') return;
+  ord.status='wa'; ord.sentAt=Date.now();
   orders.unshift(ord);
   try{ save(LS_O, orders); }catch(e){}
   if(state.coFromCart){ cart={}; persistCart(); renderCart(); }
-  pushNotif('order','طلب جديد #'+no, name+' · '+fmt(total)+' ج.م');
+  pushNotif('order','طلب جديد #'+ord.no, ord.name+' · '+fmt(ord.total)+' ج.م');
   renderOrders();
-  $('#okNo').textContent='#'+no;
-  var wa=$('#waSend');
-  if(wa){
-    if(settings.wa){ wa.href=coWaLink(ord); wa.hidden=false; $('#okLead').textContent='دوس تحت وابعت الطلب للكابتن على واتساب عشان يتأكد منه.'; }
-    else { wa.hidden=true; wa.removeAttribute('href'); $('#okLead').textContent='خد رقم الطلب ده، وهو مرجعك مع الكابتن.'; }
-  }
-  $('#coForm').hidden=true;
-  $('#coDone').hidden=false;
-  state.co=null;
+  $('#okNo2').textContent='#'+ord.no;
+  var again=$('#waAgain'); if(again) again.href=coWaLink(ord);
+  $('#coDone').hidden=true;
+  $('#coSent').hidden=false;
+  state.pending=null;
 }
 
 /* ---------- cart actions ---------- */
@@ -2052,9 +2109,18 @@ document.addEventListener('click', function(e){
     openCheckout(rows.map(function(r){ return {id:r.p.id,name:r.p.name,code:r.p.code,unit:r.unit,was:r.was,qty:r.q}; }), true);
     return;
   }
+  if(t.closest('#waSend') || t.closest('#waAgain')){ setTimeout(markOrderSent,150); return; }
+  if(t.closest('#coBack')){
+    $('#coDone').hidden=true; $('#coSent').hidden=true; $('#coForm').hidden=false;
+    try{ $('#coName').focus(); }catch(e){}
+    return;
+  }
   if(t.closest('[data-close-cart]')){ closeCart(); return; }
   if(t.classList && t.classList.contains('modal')){ closeModal('#'+t.id); return; }
-  if(t.closest('[data-close]')){ var m=t.closest('.modal'); if(m) closeModal('#'+m.id); return; }
+  if(t.closest('[data-close]')){
+    if(!$('#coDone').hidden) toast('الطلب ما اتبعتش');
+    var m=t.closest('.modal'); if(m) closeModal('#'+m.id); return;
+  }
   if(t.id==='scrim'){ closeAll(); return; }
 
   if(t.closest('#admBtn')){ requestAdmin(); return; }
